@@ -16,6 +16,7 @@ const isInsideAnotherApp = /FBAN|FBAV|Instagram|WhatsApp|Snapchat|Line\/|; wv\)/
 
 const state = {
   view: 'home',
+  shape: 'tall', // or 'wide'
   frame: null,
   frameChosen: false, // true once the guest taps a frame
   photo: null, // canvas holding the guest's full photo
@@ -26,7 +27,10 @@ const state = {
   showAll: false,
 };
 
-const shuffledFrames = shuffle(FRAMES);
+// One frame per design and shape. Both shapes keep the same shuffled order.
+const shuffledFrames = shuffle(DESIGNS).flatMap((design) => Object.keys(CARDS)
+  .filter((shape) => design[shape])
+  .map((shape) => ({ ...design, shape, card: CARDS[shape], window: design[shape], src: design.src?.[shape] })));
 const overlays = new Map();
 let finishedCard = null; // Promise<File>, cleared whenever the card changes
 let finishTimer = 0;
@@ -46,9 +50,14 @@ function say(text) {
 
 // ---------- drawing ----------
 
-/** Picture frames can only be used once their file has arrived. */
+/** Frames of the chosen shape. Picture frames count once their file has arrived. */
 function readyFrames() {
-  return shuffledFrames.filter((frame) => frame.paint || overlays.has(frame));
+  return shuffledFrames.filter((frame) => frame.shape === state.shape && (frame.paint || overlays.has(frame)));
+}
+
+/** The frames the guest can see in the picker right now. */
+function visibleFrames() {
+  return state.showAll ? readyFrames() : readyFrames().slice(0, PREVIEW_COUNT);
 }
 
 async function loadPictureFrame(frame) {
@@ -61,7 +70,12 @@ async function loadPictureFrame(frame) {
     return;
   }
   overlays.set(frame, image);
-  if (state.view !== 'home') return; // do not move frames around while a guest is choosing
+  if (state.view !== 'home') {
+    // Do not swap the first few frames while a guest is choosing. Just offer the new one under "All".
+    if (state.showAll) renderPicker();
+    else labelShowAll();
+    return;
+  }
   if (!state.frameChosen) state.frame = readyFrames()[0];
   render();
   renderPicker();
@@ -70,8 +84,8 @@ async function loadPictureFrame(frame) {
 function overlayFor(frame) {
   if (!overlays.has(frame)) {
     const canvas = document.createElement('canvas');
-    canvas.width = CARD.width;
-    canvas.height = CARD.height;
+    canvas.width = frame.card.width;
+    canvas.height = frame.card.height;
     frame.paint(canvas.getContext('2d'), frame.window);
     overlays.set(frame, canvas);
   }
@@ -88,10 +102,11 @@ function fitPhoto(source, box) {
 
 function drawCard(ctx, frame, source, { mirrored = false } = {}) {
   const box = frame.window;
+  const { width, height } = frame.card;
   ctx.save();
-  ctx.scale(ctx.canvas.width / CARD.width, ctx.canvas.height / CARD.height);
+  ctx.scale(ctx.canvas.width / width, ctx.canvas.height / height);
   ctx.fillStyle = '#e3d3b4';
-  ctx.fillRect(0, 0, CARD.width, CARD.height);
+  ctx.fillRect(0, 0, width, height);
 
   if (source) {
     const size = fitPhoto(source, box);
@@ -117,7 +132,7 @@ function drawCard(ctx, frame, source, { mirrored = false } = {}) {
     textLine(ctx, 'Your photo', { ...text, y: middle });
     textLine(ctx, 'goes here', { ...text, y: middle + 100 });
   }
-  ctx.drawImage(overlayFor(frame), 0, 0, CARD.width, CARD.height);
+  ctx.drawImage(overlayFor(frame), 0, 0, width, height);
   ctx.restore();
 }
 
@@ -140,13 +155,11 @@ function renderLive() {
 }
 
 function renderPicker() {
-  const ready = readyFrames();
-  const visible = state.showAll ? ready : ready.slice(0, PREVIEW_COUNT);
-  $('frames').replaceChildren(...visible.map((frame) => {
+  $('frames').replaceChildren(...visibleFrames().map((frame) => {
     const button = document.createElement('button');
     const thumbnail = document.createElement('canvas');
-    thumbnail.width = 162;
-    thumbnail.height = 243;
+    thumbnail.width = frame.card.width * 0.135;
+    thumbnail.height = frame.card.height * 0.135;
     drawCard(thumbnail.getContext('2d'), frame, state.photo);
     button.type = 'button';
     button.className = 'frame';
@@ -162,7 +175,30 @@ function renderPicker() {
     return button;
   }));
   $('show-all').hidden = state.showAll;
-  $('show-all').textContent = `All ${ready.length}`;
+  labelShowAll();
+}
+
+function labelShowAll() {
+  $('show-all').textContent = `All ${readyFrames().length}`;
+}
+
+function setShape(shape) {
+  if (shape === state.shape) return;
+  state.shape = shape;
+  document.body.dataset.shape = shape;
+  for (const name of Object.keys(CARDS)) $(`shape-${name}`).setAttribute('aria-pressed', String(name === shape));
+  card.width = CARDS[shape].width / 1.5;
+  card.height = CARDS[shape].height / 1.5;
+  // Keep the same design if it comes in this shape.
+  const visible = visibleFrames();
+  state.frame = visible.find((frame) => frame.name === state.frame.name) ?? visible[0];
+  if (state.view === 'live') sayLiveTip();
+  else render();
+  renderPicker();
+}
+
+function sayLiveTip() {
+  say(state.shape === 'wide' ? 'Turn your phone sideways to fit more people.' : 'Smile!');
 }
 
 function showView(view) {
@@ -208,7 +244,7 @@ async function startCamera() {
     await video.play();
     if (request !== state.cameraRequest) return;
     $('shutter').disabled = false;
-    say('Smile!');
+    sayLiveTip();
     if (state.view !== 'live') {
       showView('live');
       renderPicker();
@@ -276,8 +312,8 @@ async function loadUpload(file) {
 
 function makeFinishedCard() {
   const canvas = document.createElement('canvas');
-  canvas.width = CARD.width;
-  canvas.height = CARD.height;
+  canvas.width = state.frame.card.width;
+  canvas.height = state.frame.card.height;
   drawCard(canvas.getContext('2d'), state.frame, state.photo);
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -364,7 +400,7 @@ card.addEventListener('pointermove', (event) => {
   if (dragStart?.id !== event.pointerId || !state.photo) return;
   const box = state.frame.window;
   const size = fitPhoto(state.photo, box);
-  const toCard = CARD.width / card.clientWidth;
+  const toCard = state.frame.card.width / card.clientWidth;
   const move = (start, distance, room) => (room < 1 ? start : Math.min(1, Math.max(0, start - distance * toCard / room)));
   state.pan = {
     x: move(dragStart.pan.x, event.clientX - dragStart.x, size.w - box.w),
@@ -399,6 +435,7 @@ $('save').addEventListener('click', reportingErrors(savePostcard));
 $('share').addEventListener('click', reportingErrors(sharePostcard));
 $('retake').addEventListener('click', goHome);
 $('hold-close').addEventListener('click', () => $('hold').close());
+for (const shape of Object.keys(CARDS)) $(`shape-${shape}`).addEventListener('click', () => setShape(shape));
 $('show-all').addEventListener('click', () => {
   state.showAll = true;
   renderPicker();
@@ -421,7 +458,7 @@ async function start() {
   goHome();
   if (isInsideAnotherApp) say('For best results, open this page in Safari or Chrome.');
 
-  FRAMES.filter((frame) => frame.src).forEach(loadPictureFrame);
+  shuffledFrames.filter((frame) => frame.src).forEach(loadPictureFrame);
 
   // Draw again once the fonts arrive. Until then, frames use a backup font.
   try {
@@ -432,7 +469,7 @@ async function start() {
   } catch (error) {
     console.warn('Fonts did not load. Using the backup font.', error);
   }
-  for (const frame of FRAMES) if (frame.paint) overlays.delete(frame);
+  for (const frame of shuffledFrames) if (frame.paint) overlays.delete(frame);
   if (state.view !== 'live') render();
   renderPicker();
 }

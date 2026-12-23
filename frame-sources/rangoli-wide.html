@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Party 2026 photo frame</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@700&family=Yatra+One&display=block">
+<style>
+  body { margin: 0; padding: 24px 16px 40px; background: #FFF3DC; color: #7A1236;
+         font: 700 16px/1.4 Hind, system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  /* The checkerboard is page styling only. It is never drawn on the canvas, so it can't reach the PNG. */
+  canvas { display: block; width: min(100%, 600px); height: auto;
+           background: repeating-conic-gradient(#d4d4d4 0 25%, #fff 0 50%) 0 0 / 28px 28px; }
+  button { font: inherit; font-size: 18px; min-height: 48px; padding: 10px 28px; border: 0; border-radius: 4px;
+           background: #C2185B; color: #fff; cursor: pointer; }
+  button:hover { background: #7A1236; }
+  button:focus-visible { outline: 3px solid #0B6E6E; outline-offset: 3px; }
+  button:disabled { opacity: .45; cursor: default; }
+  p { margin: 0; text-align: center; max-width: 44ch; }
+  p:empty { display: none; }
+</style>
+</head>
+<body>
+<button id="download" type="button" disabled>Download PNG</button>
+<p id="status" role="status">Loading fonts…</p>
+<canvas id="frame" width="1800" height="1200" role="img"
+  aria-label="Photo frame: Christmas Party 2026, HARIPRABODHAM PARIVAR, CLIFTON-PASSAIC, DEC 26, 2026"></canvas>
+
+<script>
+'use strict';
+const W = 1800, H = 1200;
+const IVORY = '#FFF3DC', MARIGOLD = '#F2A21B', MAGENTA = '#C2185B', TEAL = '#0B6E6E', MAROON = '#7A1236';
+const HOLE = { x: 150, y: 150, w: 1500, h: 780 };
+const TAU = Math.PI * 2;
+
+const LINES = [
+  { text: 'Christmas Party 2026',            font: '"Yatra One"', weight: 400, size: 100, color: MAROON, x: 465, y: 1064 },
+  { text: 'HARIPRABODHAM PARIVAR',           font: 'Hind',        weight: 700, size: 48,  color: TEAL,   x: 1335, y: 1030 },
+  { text: 'CLIFTON-PASSAIC \u2022 DEC 26, 2026', font: 'Hind',    weight: 700, size: 38,  color: MAROON, x: 1335, y: 1082 },
+];
+const MAX_TEXT_W = 650;
+
+/* ---------- geometry ---------- */
+function bez(p0, c1, c2, p1, n = 18) {
+  const o = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / n, u = 1 - t;
+    o.push([0, 1].map(k => u*u*u*p0[k] + 3*u*u*t*c1[k] + 3*u*t*t*c2[k] + t*t*t*p1[k]));
+  }
+  return o;
+}
+const circlePts = (cx, cy, r) =>
+  Array.from({ length: 36 }, (_, i) => [cx + r * Math.cos(i / 36 * TAU), cy + r * Math.sin(i / 36 * TAU)]);
+// Pointed petal growing from (0,-from) to (0,-to), widest at `belly` of its length.
+function petalPts(from, to, w, belly = .45) {
+  const L = to - from, m = -(from + L * belly);
+  return [
+    ...bez([0, -from], [w*.35, -from], [w*.5, m + L*.18], [w*.5, m]),
+    ...bez([w*.5, m], [w*.5, m - L*.22], [w*.07, -to + L*.2], [0, -to]),
+    ...bez([0, -to], [-w*.07, -to + L*.2], [-w*.5, m - L*.22], [-w*.5, m]),
+    ...bez([-w*.5, m], [-w*.5, m + L*.18], [-w*.35, -from], [0, -from]),
+  ];
+}
+const PAISLEY = [
+  ...bez([.32,-.5], [.02,-.52], [-.42,-.22], [-.42,.13]),
+  ...bez([-.42,.13], [-.42,.36], [-.22,.5], [0,.5]),
+  ...bez([0,.5], [.24,.5], [.4,.34], [.4,.13]),
+  ...bez([.4,.13], [.4,-.08], [.2,-.14], [.11,-.24]),
+  ...bez([.11,-.24], [.05,-.33], [.12,-.45], [.32,-.5]),
+];
+const DROP = [                                        // seed shape inside a paisley
+  ...bez([.02,-.27], [-.02,-.1], [-.29,-.05], [-.29,.17]),
+  ...bez([-.29,.17], [-.29,.31], [-.16,.4], [0,.4]),
+  ...bez([0,.4], [.16,.4], [.28,.31], [.28,.17]),
+  ...bez([.28,.17], [.28,-.02], [.08,-.08], [.02,-.27]),
+];
+const place = (pts, x, y, s = 1, rot = 0, flip = 1) => {
+  const c = Math.cos(rot), n = Math.sin(rot);
+  return pts.map(([a, b]) => { a *= s * flip; b *= s; return [x + a*c - b*n, y + a*n + b*c]; });
+};
+function resample(pts, step, closed = true) {
+  const p = closed ? [...pts, pts[0]] : pts, len = [0];
+  for (let i = 1; i < p.length; i++) len.push(len[i-1] + Math.hypot(p[i][0]-p[i-1][0], p[i][1]-p[i-1][1]));
+  const total = len[len.length-1], n = Math.max(24, Math.round(total / step)), o = [];
+  for (let i = 0, j = 1; i < n; i++) {
+    const d = total * i / n;
+    while (len[j] < d) j++;
+    const t = (d - len[j-1]) / (len[j] - len[j-1] || 1);
+    o.push([p[j-1][0] + (p[j][0]-p[j-1][0])*t, p[j-1][1] + (p[j][1]-p[j-1][1])*t]);
+  }
+  return o;
+}
+
+/* Scalloped arch: ten lobes strung along a half ellipse. The two middle lobes touch the top of the
+   box (y=150) and meet at a cusp near y=185, tucked behind the star. That lets a 260px star overlap
+   the photo by 80px and still sit fully on the canvas. */
+function buildArch() {
+  const N = 14, cx = 900, cy = 530, a = 724, b = 270, sag = .33;
+  const cusp = [];
+  for (let i = 0; i <= N; i++) { const t = Math.PI * (1 - i / N); cusp.push([cx + a*Math.cos(t), cy - b*Math.sin(t)]); }
+  const top = [];
+  for (let i = 0; i < N; i++) {
+    const [x0, y0] = cusp[i], [x1, y1] = cusp[i+1], dx = x1-x0, dy = y1-y0, c = Math.hypot(dx, dy);
+    const s = c * sag, r = (c*c/4 + s*s) / (2*s), mx = (x0+x1)/2, my = (y0+y1)/2;
+    const nx = dy/c, ny = -dx/c, ox = mx - nx*(r-s), oy = my - ny*(r-s);
+    const a0 = Math.atan2(y0-oy, x0-ox); let a1 = Math.atan2(y1-oy, x1-ox); if (a1 < a0) a1 += TAU;
+    for (let k = 0; k < 40; k++) { const t = a0 + (a1-a0)*k/40; top.push([ox + r*Math.cos(t), oy + r*Math.sin(t)]); }
+  }
+  top.push(cusp[N]);
+  // Fit the lobes exactly to the box.
+  const xs = top.map(p => p[0]), ys = top.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), yTop = Math.min(...ys);
+  const L = HOLE.x, R = HOLE.x + HOLE.w, T = HOLE.y, B = HOLE.y + HOLE.h, k = HOLE.w / (x1 - x0);
+  const fit = top.map(([x, y]) => [L + (x-x0)*k, T + (y-yTop)*k]);
+  const f = fit[0], g = fit[fit.length-1];
+  return [[L, B], [L, f[1]+55], ...bez([L, f[1]+55], [L, f[1]+22], [f[0]-10, f[1]+6], f).slice(1), ...fit,
+          ...bez(g, [g[0]+10, g[1]+6], [R, g[1]+22], [R, g[1]+55]).slice(1), [R, g[1]+55], [R, B]];
+}
+const ARCH = resample(buildArch(), 4);
+// Keep the two square bottom corners exact.
+for (const c of [[HOLE.x, HOLE.y+HOLE.h], [HOLE.x+HOLE.w, HOLE.y+HOLE.h]]) {
+  let bi = 0, bd = 1e9;
+  ARCH.forEach((p, i) => { const d = Math.hypot(p[0]-c[0], p[1]-c[1]); if (d < bd) { bd = d; bi = i; } });
+  ARCH[bi] = c;
+}
+// Points a fixed distance outside a clockwise outline, dropped wherever they fold back at a cusp.
+function outset(pts, d) {
+  const n = pts.length;
+  return pts.map((p, i) => { const a = pts[(i+n-1)%n], b = pts[(i+1)%n], dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy) || 1;
+    return [p[0] + dy/l*d, p[1] - dx/l*d]; })
+    .filter(q => pts.every(p => Math.hypot(p[0]-q[0], p[1]-q[1]) > Math.abs(d) - 1));
+}
+const archDist = (x, y) => { let m = 1e9; for (const p of ARCH) { const d = (p[0]-x)**2 + (p[1]-y)**2; if (d < m) m = d; } return Math.sqrt(m); };
+
+/* ---------- drawing ---------- */
+function drawFrame(ctx, withText = true) {
+  // Fixed seed: every download is the same print.
+  let seed = 20261226;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  const trace = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); };
+  // A stamped shape: flat fill whose edge wobbles about a pixel, like ink from a carved block.
+  function stamp(pts, color, amp = 1) {
+    const q = resample(pts, 3), n = q.length, knots = Math.max(6, Math.round(n / 3.5));
+    const v = Array.from({ length: knots }, () => (rnd() * 2 - 1) * amp);
+    const o = q.map((p, i) => {
+      const a = q[(i+n-1)%n], b = q[(i+1)%n], dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy) || 1;
+      const f = i / n * knots, k = Math.floor(f), t = f - k, s = t*t*(3-2*t), w = v[k%knots]*(1-s) + v[(k+1)%knots]*s;
+      return [p[0] + dy/l*w, p[1] - dx/l*w];
+    });
+    trace(o); ctx.fillStyle = color; ctx.fill();
+  }
+  const dot = (x, y, r, color, amp = .7) => stamp(circlePts(x, y, r), color, amp);
+
+  function poinsettia(x, y, s, rot, onMarigold) {
+    const ring = (from, to, w, n, off, color, belly) => { for (let i = 0; i < n; i++)
+      stamp(place(petalPts(from, to, w, belly), x, y, s, rot + (i + off) * TAU / n), color, s > 90 ? 1.2 : .7); };
+    ring(.1, .47, .2, 6, .5, TEAL);
+    ring(.04, .5, .27, 6, 0, MAGENTA, .5);
+    if (s > 90) ring(.16, .38, .06, 6, 0, IVORY);
+    ring(.02, .27, .17, 6, .5, onMarigold ? IVORY : MARIGOLD);
+    dot(x, y, s * .1, MAROON, .5);
+    if (s > 90) for (let i = 0; i < 6; i++) dot(x + s*.055*Math.cos(i/6*TAU), y + s*.055*Math.sin(i/6*TAU), s*.018, MARIGOLD, .2);
+  }
+  function paisley(x, y, s, rot, flip, outer, mid, inner) {
+    const a = s > 90 ? 1.4 : .8, at = k => place(DROP.map(([px, py]) => [px*k, (py-.17)*k + .15]), x, y, s, rot, flip);
+    stamp(place(PAISLEY, x, y, s, rot, flip), outer, a);
+    stamp(at(1), mid, a * .7);
+    stamp(at(.64), inner, a * .5);
+    const [c] = place([[0, .19]], x, y, s, rot, flip); dot(c[0], c[1], s * .055, mid, .3);
+  }
+  function tree(x, y, s, ground) {
+    const P = pts => place(pts, x, y, s);
+    stamp(P([[-.07,.3],[.07,.3],[.08,.5],[-.08,.5]]), MAROON, .7);
+    const tier = (top, base, half, grow) => {           // scalloped hem
+      const o = [[0, top - grow*1.4]], n = 4, h = half + grow, w = 2*h/n;
+      for (let i = 0; i < n; i++) for (let k = 0; k <= 6; k++) {
+        const t = Math.PI * k / 6; o.push([h - w*i - w/2 + Math.cos(t)*w/2, base + grow + Math.sin(t)*.045]); }
+      return P(o);
+    };
+    for (const [t, b, h] of [[-.05,.32,.38],[-.25,.1,.29],[-.42,-.11,.2]]) {
+      stamp(tier(t, b, h, .035), ground, .4);
+      stamp(tier(t, b, h, 0), TEAL, .8);
+      for (const k of [-.5, 0, .5]) dot(x + s*h*k, y + s*(b-.03), s*.032, k ? IVORY : MAGENTA, .3);
+    }
+    dot(x, y - s*.45, s*.065, MAGENTA, .5);
+  }
+  function mirror(x, y, r) {                            // round mirror held by buttonhole stitches
+    for (let i = 0, n = r > 12 ? 16 : 10; i < n; i++)
+      stamp(place([[-r*.12,-r*1.05],[r*.12,-r*1.05],[r*.12,-r*1.55],[-r*.12,-r*1.55]], x, y, 1, i/n*TAU), MARIGOLD, .2);
+    dot(x, y, r * 1.18, MAROON, .4);
+    dot(x, y, r * .86, IVORY, .3);
+    stamp(place([[-.5,.1],[.1,-.5],[.32,-.36],[-.36,.32]], x, y, r), TEAL, .15);   // flat glint
+  }
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = IVORY; ctx.fillRect(0, 0, W, H);
+
+  /* 90px border band */
+  const wob = 1.4;
+  ctx.fillStyle = MARIGOLD; ctx.fillRect(0, 0, W, H);
+  const rect = m => [[m,m],[W-m,m],[W-m,H-m],[m,H-m]];
+  stamp(rect(71), MAGENTA, wob);
+  stamp(rect(90), IVORY, wob);
+  for (let i = 0; i < 1500; i++) {                      // tiny dry spots where the block missed the cloth
+    const x = rnd()*W, y = rnd()*H; if (Math.min(x, y, W-x, H-y) > 67) continue;
+    ctx.beginPath(); ctx.arc(x, y, .6 + rnd()*.8, 0, TAU); ctx.fillStyle = IVORY; ctx.fill();
+  }
+  const edgeRow = (m, step, fn) => { const nx = Math.round((W-2*m)/step), ny = Math.round((H-2*m)/step);
+    for (let i = 0; i < nx; i++) { const d = (W-2*m)*i/nx; fn(m+d, m); fn(W-m-d, H-m); }
+    for (let i = 0; i < ny; i++) { const d = (H-2*m)*i/ny; fn(W-m, m+d); fn(m, H-m-d); } };
+  edgeRow(80.5, 18, (x, y) => dot(x, y, 3.6, IVORY, .4));
+
+  const c = 37, nx = 24, ny = 15, px = (W-2*c)/nx, py = (H-2*c)/ny, ringPts = [];
+  for (let i = 0; i < nx; i++) ringPts.push([c+px*i, c]);
+  for (let i = 0; i < ny; i++) ringPts.push([W-c, c+py*i]);
+  for (let i = 0; i < nx; i++) ringPts.push([W-c-px*i, H-c]);
+  for (let i = 0; i < ny; i++) ringPts.push([c, H-c-py*i]);
+  ringPts.forEach(([x, y], i) => {
+    const jx = x + (rnd()-.5)*2, jy = y + (rnd()-.5)*2, q = ringPts[(i+1) % ringPts.length];
+    if (Math.hypot(x - W/2, y - 135) < 125) return;     // leave room for the star
+    if (i % 3 === 0) poinsettia(jx, jy, 60, (rnd()-.5)*.12, true);
+    else if (i % 3 === 1) paisley(jx, jy, 52, (rnd()-.5)*.08, x < W/2 ? 1 : -1, MAGENTA, IVORY, TEAL);
+    else tree(jx, jy, 56, MARIGOLD);
+    const mx = (x+q[0])/2, my = (y+q[1])/2, horiz = Math.abs(q[0]-x) > Math.abs(q[1]-y);
+    for (const k of [-21, 21]) dot(mx + (horiz ? 0 : k), my + (horiz ? k : 0), 3, MAROON, .4);
+  });
+
+  /* Corners between the band and the arch */
+  const taken = [];
+  for (const f of [1, -1]) {
+    const X = x => f > 0 ? x : W - x;
+    paisley(X(170), 182, 116, -.62 * f, f, MAGENTA, IVORY, TEAL);
+    // dotted halo round the large paisley (mirroring reverses the winding, so the side flips too)
+    for (const q of resample(outset(resample(place(PAISLEY, X(170), 182, 116, -.62*f, f), 2), -11 * f), 10.5)) dot(q[0], q[1], 2.8, MARIGOLD, .3);
+    poinsettia(X(318), 134, 70, .2 * f, false);
+    tree(X(126), 322, 64, IVORY);
+    taken.push([X(170), 182, 84], [X(318), 134, 44], [X(126), 322, 42]);
+  }
+  for (let r = 0, y = 108; y < 480; y += 20, r++) for (let x = 108 + (r%2)*12; x <= W/2; x += 24) {
+    if (archDist(x, y) < 44 || x > 700 || taken.some(t => Math.hypot(t[0]-x, t[1]-y) < t[2])) continue;
+    if (ctx.isPointInPath) { trace(ARCH); if (ctx.isPointInPath(...(m => [m.a*x+m.e, m.d*y+m.f])(ctx.getTransform()))) continue; }
+    for (const q of [x, W-x]) dot(q, y, 3.4, (r % 2) ? MAGENTA : MARIGOLD, .4);
+  }
+
+  /* Text */
+  if (withText) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (const l of LINES) {
+      ctx.font = `${l.weight} ${l.size}px ${l.font}`;
+      const w = ctx.measureText(l.text).width, s = Math.min(l.size, Math.floor(l.size * MAX_TEXT_W / w));
+      ctx.font = `${l.weight} ${s}px ${l.font}`;
+      ctx.fillStyle = l.color; ctx.fillText(l.text, l.x, l.y);
+    }
+  }
+  for (const f of [-1, 1]) {                            // small sprigs beside line 2
+    const x = W/2 + f*34, y = 1044;
+    for (const [r, L, col] of [[0, 46, MAGENTA], [.75, 32, MARIGOLD], [-.75, 32, MARIGOLD]])
+      stamp(place(petalPts(8, L, 15), x, y, 1, f * Math.PI/2 + r), col, .6);
+    dot(x, y, 6, TEAL, .4); dot(x - f*18, y, 4, MAGENTA, .4); dot(x - f*32, y, 3, MARIGOLD, .3);
+  }
+
+  /* Teal dots, 10px marigold line, then the cut */
+  const B = HOLE.y + HOLE.h, off = outset(ARCH, 25).filter(q => q[1] < B - 4);   // sides and top, left to right
+  const row = [[HOLE.x-25, B+25], ...off, [HOLE.x+HOLE.w+25, B+25]];
+  for (const p of resample(row, 23)) if (Math.hypot(p[0]-W/2, p[1]-135) > 138) dot(p[0], p[1], 6, TEAL, .5);
+  trace(ARCH); ctx.lineJoin = 'miter'; ctx.miterLimit = 3; ctx.lineWidth = 20; ctx.strokeStyle = MARIGOLD; ctx.stroke();
+  ctx.save(); ctx.globalCompositeOperation = 'destination-out'; trace(ARCH); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
+
+  /* Rangoli star: 260px across, y 5 to 265 */
+  const SX = W/2, SY = 135, R = 124;
+  const spokes = (n, offA, fn) => { for (let i = 0; i < n; i++) fn((i + offA) * TAU / n); };
+  const pol = (a, r) => [SX + r*Math.sin(a), SY - r*Math.cos(a)];
+  ctx.lineJoin = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = ctx.fillStyle = IVORY;
+  spokes(8, 0, a => { trace(place(petalPts(20, R, 62, .5), SX, SY, 1, a)); ctx.fill(); ctx.stroke(); });
+  spokes(8, .5, a => { const [x, y] = pol(a, 91); trace(circlePts(x, y, 9)); ctx.fill(); ctx.stroke(); });
+  trace(circlePts(SX, SY, 80)); ctx.fillStyle = IVORY; ctx.fill();
+  spokes(8, .5, a => stamp(place(petalPts(30, 84, 40, .62), SX, SY, 1, a), TEAL, .8));
+  spokes(8, 0, a => stamp(place(petalPts(20, R, 57, .5), SX, SY, 1, a), MAGENTA, 1.1));
+  spokes(8, 0, a => stamp(place(petalPts(38, 112, 40, .46), SX, SY, 1, a), MARIGOLD, .8));
+  spokes(8, 0, a => stamp(place(petalPts(46, 104, 30, .44), SX, SY, 1, a), MAROON, .7));
+  spokes(8, 0, a => mirror(...pol(a, 71), 7.5));
+  spokes(8, 0, a => dot(...pol(a, 91), 2.6, IVORY, .3));
+  spokes(8, .5, a => dot(...pol(a, 91), 8, MAGENTA, .6));
+  spokes(8, .5, a => dot(...pol(a, 91), 3.2, IVORY, .3));
+  dot(SX, SY, 45, IVORY, .9);
+  spokes(16, .5, a => dot(...pol(a, 39), 3, TEAL, .3));
+  spokes(8, 0, a => stamp(place(petalPts(12, 34, 14, .55), SX, SY, 1, a), MAGENTA, .5));
+  mirror(SX, SY, 12.5);
+}
+
+/* ---------- page ---------- */
+const canvas = document.getElementById('frame'), button = document.getElementById('download'), status = document.getElementById('status');
+
+async function loadFonts() {
+  // Resolves only when each face is really usable; an empty list means the stylesheet never arrived.
+  const faces = await Promise.all(LINES.map(l => document.fonts.load(`${l.weight} ${l.size}px ${l.font}`, l.text)));
+  if (faces.some(f => !f.length)) throw new Error('font missing');
+}
+async function start() {
+  if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+  let ok = true;
+  try { await loadFonts(); } catch { ok = false; }
+  drawFrame(canvas.getContext('2d'));
+  button.disabled = !ok;
+  status.textContent = ok ? '' : 'The Google Fonts could not load, so the lettering is wrong and download is off. Connect to the internet and reload.';
+  document.documentElement.dataset.ready = ok ? 'ok' : 'fallback';
+}
+button.addEventListener('click', () => canvas.toBlob(blob => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Christmas-Party-2026-Frame-Wide.png';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}, 'image/png'));
+start();
+</script>
+</body>
+</html>

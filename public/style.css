@@ -1,9 +1,9 @@
-/* Direction: a mid-century Christmas postcard lying on green wrapping paper. */
+/* Direction: a mid-century Christmas postcard lying on navy wrapping paper. */
 :root {
-  --pine: #143528;
-  --pine-line: #1a4030;
+  --navy: #12214a;
+  --navy-line: #1a2c58;
   --cream: #fff4dc;
-  --cream-dim: #cfd8c4;
+  --cream-dim: #c9d3e6;
   --berry: #b92d1c;
   --gold: #f0bd55;
   --display: "Berkshire Swash", Georgia, serif;
@@ -21,7 +21,7 @@ body {
   padding: max(12px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
   color: var(--cream);
   font: 400 17px/1.35 var(--body);
-  background: repeating-linear-gradient(-45deg, var(--pine) 0 22px, var(--pine-line) 22px 25px, var(--pine) 25px 32px, var(--pine-line) 32px 33px);
+  background: repeating-linear-gradient(-45deg, var(--navy) 0 22px, var(--navy-line) 22px 25px, var(--navy) 25px 32px, var(--navy-line) 32px 33px);
 }
 
 header { padding-bottom: 10px; }
@@ -41,6 +41,11 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px;
   transform: rotate(-1.2deg);
   transition: transform .35s ease;
 }
+body[data-shape="wide"] #card {
+  width: min(86vw, 51vh);
+  width: min(96cqw, 144cqh);
+  aspect-ratio: 3 / 2;
+}
 body[data-view="home"] #card { animation: land .7s cubic-bezier(.2, .9, .3, 1.15); }
 body:not([data-view="home"]) #card { transform: none; }
 body[data-view="review"] #card { touch-action: none; cursor: grab; }
@@ -56,6 +61,10 @@ body[data-view="review"] #card { touch-action: none; cursor: grab; }
 #frames { flex: 1; min-width: 0; display: flex; gap: 12px; padding: 6px; overflow-x: auto; }
 .frame { flex: none; padding: 0; min-height: 0; border: 0; border-radius: 3px; background: none; line-height: 0; }
 .frame canvas { width: 54px; height: 81px; border-radius: 2px; }
+body[data-shape="wide"] .frame canvas { width: 81px; height: 54px; }
+.shapes { flex: none; display: grid; gap: 4px; }
+.shapes button { min-height: 44px; padding: 8px 12px 5px; border-color: transparent; font-size: 16px; }
+.shapes button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .frame[aria-pressed="true"] { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 button {
@@ -91,7 +100,7 @@ body[data-view="review"] [data-for="review"] { display: flex; }
   border: 5px solid var(--cream);
   border-radius: 50%;
   background: var(--berry);
-  box-shadow: inset 0 0 0 4px var(--pine);
+  box-shadow: inset 0 0 0 4px var(--navy);
 }
 
 dialog {
@@ -101,13 +110,13 @@ dialog {
   border: 0;
   border-radius: 6px;
   background: var(--cream);
-  color: var(--pine);
+  color: var(--navy);
   text-align: center;
 }
-dialog::backdrop { background: #0a1a13d9; }
+dialog::backdrop { background: #080f24d9; }
 dialog h2 { font: 400 22px/1.2 var(--display); }
 dialog img { display: block; max-width: 100%; max-height: 62vh; margin: 14px auto; -webkit-touch-callout: default; }
-dialog button { border-color: var(--pine); color: var(--pine); }
+dialog button { border-color: var(--navy); color: var(--navy); }
 
 /* Kept on the page, but unseen: iOS will not play a video that is display:none. */
 #video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

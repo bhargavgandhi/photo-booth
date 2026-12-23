@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Party 2026 gingerbread photo frame</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700&display=block">
+<style>
+  body { margin: 0; padding: 24px 16px 40px; background: #E3CDB2; color: #6B3718;
+         font: 700 16px/1.4 Grandstander, system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  /* The checkerboard is page styling only. It is never drawn on the canvas, so it can't reach the PNG. */
+  canvas { display: block; width: min(100%, 600px); height: auto;
+           background: repeating-conic-gradient(#d4d4d4 0 25%, #fff 0 50%) 0 0 / 28px 28px; }
+  button { font: inherit; font-size: 18px; min-height: 48px; padding: 10px 28px; border: 0; border-radius: 24px;
+           background: #6B3718; color: #FFF8EC; cursor: pointer; }
+  button:hover { background: #8A4B25; }
+  button:focus-visible { outline: 3px solid #D23B3B; outline-offset: 3px; }
+  button:disabled { opacity: .45; cursor: default; }
+  p { margin: 0; text-align: center; max-width: 44ch; }
+  p:empty { display: none; }
+</style>
+</head>
+<body>
+<button id="download" type="button" disabled>Download PNG</button>
+<p id="status" role="status">Loading fonts…</p>
+<canvas id="frame" width="1800" height="1200" role="img"
+  aria-label="Gingerbread house photo frame: Christmas Party 2026, HARIPRABODHAM PARIVAR, CLIFTON-PASSAIC, DEC 26, 2026"></canvas>
+
+<script>
+'use strict';
+const W = 1800, H = 1200, TAU = Math.PI * 2;
+const MINT = '#CFE8DC', GINGER = '#8A4B25', DARK = '#6B3718', ICING = '#FFF8EC', RED = '#D23B3B', YELLOW = '#F4B942';
+const HOLE = { x: 220, y: 254, w: 1360, h: 716, r: 40 };
+const CANE = 26;                                       // candy cane border, wholly outside the hole
+const WALL = { x0: 158, x1: 1642, y0: 204, y1: 1178 };
+const APEX = [900, 70], EAVE = 222, EAVE_L = 96, EAVE_R = 1704;
+
+const FONT = 'Grandstander';
+const LINES = [
+  { text: 'Christmas Party 2026',                size: 88, x: 540, y: 1098 },
+  { text: 'HARIPRABODHAM PARIVAR',               size: 46, x: 1260, y: 1074 },
+  { text: 'CLIFTON-PASSAIC \u2022 DEC 26, 2026', size: 36, x: 1260, y: 1122 },
+];
+const MAX_TEXT_W = 640;
+
+/* ---------- geometry ---------- */
+const lerp = (a, b, t) => [a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t];
+const arc = (cx, cy, r, a0, a1, n = 16) => Array.from({ length: n + 1 }, (_, i) => {
+  const t = a0 + (a1-a0)*i/n; return [cx + r*Math.cos(t), cy + r*Math.sin(t)]; });
+const circle = (cx, cy, r) => arc(cx, cy, r, 0, TAU, 40).slice(0, -1);
+function roundRect(x, y, w, h, r) {
+  const q = Math.PI / 2;
+  return [...arc(x+r, y+r, r, 2*q, 3*q), ...arc(x+w-r, y+r, r, 3*q, 4*q), ...arc(x+w-r, y+h-r, r, 0, q), ...arc(x+r, y+h-r, r, q, 2*q)];
+}
+const quad = (a, c, b, n = 10) => Array.from({ length: n }, (_, i) => { const t = i/n; return lerp(lerp(a, c, t), lerp(c, b, t), t); });
+const place = (pts, x, y, s = 1, rot = 0) => { const c = Math.cos(rot)*s, n = Math.sin(rot)*s;
+  return pts.map(([a, b]) => [x + a*c - b*n, y + a*n + b*c]); };
+function resample(pts, step, closed = true, atLeast = 12) {
+  const p = closed ? [...pts, pts[0]] : pts, len = [0];
+  for (let i = 1; i < p.length; i++) len.push(len[i-1] + Math.hypot(p[i][0]-p[i-1][0], p[i][1]-p[i-1][1]));
+  const total = len[len.length-1], n = Math.max(atLeast, Math.round(total / step)), o = [];
+  for (let i = 0, j = 1; i < n + (closed ? 0 : 1); i++) {
+    const d = Math.min(total, total*i/n);
+    while (j < len.length - 1 && len[j] < d) j++;
+    o.push(lerp(p[j-1], p[j], (d - len[j-1]) / (len[j] - len[j-1] || 1)));
+  }
+  return o;
+}
+// The lower edge of a run of icing, right to left, with rounded drips hanging from it.
+function dripEdge(x0, x1, base, drips) {
+  const o = [[x1, base]];
+  for (const [x, w, y] of [...drips].sort((a, b) => b[0] - a[0])) {
+    const h = w / 2, f = Math.max(3, Math.min(22, y - base - h));     // f: soft shoulder where the drip leaves the band
+    o.push(...quad([x+h+f, base], [x+h, base], [x+h, base+f]));
+    o.push(...arc(x, y - h, h, 0, Math.PI, 18));
+    o.push(...quad([x-h, base+f], [x-h, base], [x-h-f, base]), [x-h-f, base]);
+  }
+  o.push([x0, base]);
+  return o;
+}
+const GUMDROP = [...arc(-.36, -.14, .14, Math.PI/2, Math.PI, 5), ...arc(0, -.56, .4, Math.PI*1.08, Math.PI*1.92, 18), ...arc(.36, -.14, .14, 0, Math.PI/2, 5)];
+
+/* ---------- drawing ---------- */
+function drawFrame(ctx, withText = true) {
+  let seed = 24122026;                                  // fixed, so every download is identical
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const noise = (n, amp) => { const k = Array.from({ length: n + 2 }, () => (rnd()*2 - 1) * amp);
+    return (u, wrap) => { const f = u*n, i = Math.floor(f), t = f - i, s = t*t*(3 - 2*t); return k[wrap ? i % n : i]*(1-s) + k[wrap ? (i+1) % n : i+1]*s; }; };
+  const trace = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); };
+  const flat = (pts, color) => { trace(pts); ctx.fillStyle = color; ctx.fill(); };
+
+  // Hand-cut flat shape: long, lazy wobble.
+  function cut(pts, color, amp = 1.5, wave = 26) {
+    const q = resample(pts, 3), n = q.length, w = noise(Math.max(4, Math.round(n*3/wave)), amp);
+    flat(q.map((p, i) => { const a = q[(i+n-1)%n], b = q[(i+1)%n], dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy) || 1, d = w(i/n, true);
+      return [p[0] + dy/l*d, p[1] - dx/l*d]; }), color);
+  }
+  // Piped icing: round ends, a line that wanders and swells a little.
+  function pipe(pts, width, color = ICING, closed = false, amp = 1.6) {
+    const q = resample(pts, 1.5, closed), n = q.length, k = Math.max(3, Math.round(n*1.5/34)), side = noise(k, amp), fat = noise(k, width*.13);
+    ctx.fillStyle = color; ctx.beginPath();
+    q.forEach((p, i) => {
+      const a = q[closed ? (i+n-1)%n : Math.max(0, i-1)], b = q[closed ? (i+1)%n : Math.min(n-1, i+1)], dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy) || 1;
+      const u = i/n, d = side(u, closed), r = width/2 + fat(u, closed), x = p[0] + dy/l*d, y = p[1] - dx/l*d;
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+    });
+    ctx.fill();
+  }
+  const dot = (x, y, r, color) => cut(circle(x, y, r), color, r*.09, 14);
+  function gumdrop(x, y, s, rot, color) {
+    const at = p => place([p], x, y, s, rot)[0];
+    cut(place(GUMDROP, x, y, s, rot), color, .9, 18);
+    // flat sugar specks, no shine
+    for (const p of [[-.18,-.32],[.16,-.26],[0,-.55],[-.2,-.66],[.2,-.62],[.02,-.8]]) flat(circle(...at([p[0]+(rnd()-.5)*.05, p[1]+(rnd()-.5)*.05]), s*.035), ICING);
+  }
+  function lollipop(x, y, r, color, turn) {
+    cut(circle(x, y, r), color, 1.3, 46);
+    cut(circle(x, y, r*.85), ICING, .8, 46);
+    for (let i = 0; i < 6; i++) {
+      const A = [], B = [];
+      for (let k = 0; k <= 14; k++) { const t = k/14, a = turn + i*TAU/6 + t*1.5, R = r*.87*t; A.push([x + R*Math.cos(a), y + R*Math.sin(a)]); B.unshift([x + R*Math.cos(a + .52), y + R*Math.sin(a + .52)]); }
+      flat([...A, ...B], color);
+    }
+  }
+  function snowflake(x, y, r) {
+    for (let i = 0; i < 3; i++) { const a = i*Math.PI/3 + .2; pipe([[x - r*Math.cos(a), y - r*Math.sin(a)], [x + r*Math.cos(a), y + r*Math.sin(a)]], r*.26, ICING, false, .6); }
+    for (let i = 0; i < 6; i++) { const a = i*Math.PI/3 + .2; dot(x + r*Math.cos(a), y + r*Math.sin(a), r*.2, ICING); }
+  }
+  // Flat baked marks: small dimples, plus the odd pair of loose crumbs.
+  const crumbs = (list, color) => { for (const [x, y] of list) { const r = 2 + rnd()*2.2; dot(x, y, r, color);
+    if (rnd() < .35) dot(x + 7 + rnd()*3, y + 3*rnd(), 1.6, color); } };
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = MINT; ctx.fillRect(0, 0, W, H);
+
+  /* Sky */
+  for (const [x, y, r] of [[110,110,22],[262,56,13],[430,64,15],[1580,64,20],[1716,132,16],[1420,40,12],[640,34,12]]) snowflake(x, y, r);
+  for (const [x, y, r] of [[190,140,5],[50,190,6],[340,108,5],[540,46,6],[190,40,4],[1090,36,6],[1500,94,5],[1660,40,6],[1762,60,5],[740,60,5]]) dot(x, y, r, ICING);
+  for (const f of [-1, 1]) for (const [dx, y, r] of [[868,250,6],[776,300,5],[872,620,5],[772,700,6],[870,800,6],[774,900,5],[868,1000,6]]) dot(900 + f*dx, y, r, ICING);
+
+  /* Chimney, behind the roof */
+  cut(roundRect(1208, 40, 96, 200, 8), DARK, 1.5);
+  cut(roundRect(1202, 36, 94, 200, 8), GINGER, 1.5);
+  for (const y of [84, 112]) pipe([[1208, y], [1290, y]], 5, ICING, false, 1);
+  cut([[1190, 18], [1308, 18], ...dripEdge(1190, 1308, 46, [[1216, 22, 66], [1254, 20, 60], [1284, 22, 74]])], ICING, 1.2);
+
+  /* Wall: one flat cookie, with a flat darker edge for its baked side */
+  const wall = roundRect(WALL.x0, WALL.y0, WALL.x1-WALL.x0, WALL.y1-WALL.y0, 26);
+  cut(place(wall, 6, 8), DARK, 2, 60);
+  cut(wall, GINGER, 2, 60);
+  const bits = [];
+  for (let y = 290; y < 1000; y += 46) for (const f of [-1, 1]) if (rnd() < .62) bits.push([900 + f*(724 + rnd()*3), y + rnd()*22]);
+  for (const f of [-1, 1]) bits.push([900 + f*712, 1108], [900 + f*14, 1062 + f*10]);
+  crumbs(bits, DARK);
+  pipe([[WALL.x0 + 3, 254], [WALL.x0 + 3, WALL.y1]], 10);
+  pipe([[WALL.x1 - 3, 254], [WALL.x1 - 3, WALL.y1]], 10);
+
+  /* Icing garland under the window */
+  const swag = []; for (let i = 0; i <= 200; i++) { const t = i/200; swag.push([226 + 1348*t, 1018 + 7*Math.sin(t*TAU*14)]); }
+  pipe(swag, 7, ICING, false, .7);
+
+  /* Text, on bare cookie */
+  if (withText) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = ICING;
+    for (const l of LINES) {
+      ctx.font = `700 ${l.size}px ${FONT}`;
+      const s = Math.min(l.size, Math.floor(l.size * MAX_TEXT_W / ctx.measureText(l.text).width));
+      ctx.font = `700 ${s}px ${FONT}`; ctx.fillText(l.text, l.x, l.y);
+    }
+  }
+
+  /* Candy cane window frame, then the hole */
+  const cane = roundRect(HOLE.x - CANE, HOLE.y - CANE, HOLE.w + 2*CANE, HOLE.h + 2*CANE, HOLE.r + CANE);
+  flat(cane, ICING);
+  ctx.save(); trace(cane); ctx.clip();
+  const mid = resample(roundRect(HOLE.x - CANE/2, HOLE.y - CANE/2, HOLE.w + CANE, HOLE.h + CANE, HOLE.r + CANE/2), 1), n = mid.length, stripes = 88;
+  const across = (i, d) => { i = ((Math.round(i) % n) + n) % n; const a = mid[(i+n-2)%n], b = mid[(i+2)%n], dx = b[0]-a[0], dy = b[1]-a[1], l = Math.hypot(dx, dy); return [mid[i][0] + dy/l*d, mid[i][1] - dx/l*d]; };
+  for (let k = 0; k < stripes; k++) {
+    const s = n*k/stripes, w = n/stripes*.5 + (rnd()-.5)*2, j = (rnd()-.5)*2, A = [], B = [];
+    for (let q = 0; q <= 8; q++) { const d = -16 + 4*q, lean = d*.75 + j; A.push(across(s + lean, d)); B.unshift(across(s + lean + w, d)); }
+    flat([...A, ...B], RED);
+  }
+  ctx.restore();
+  const hole = roundRect(HOLE.x, HOLE.y, HOLE.w, HOLE.h, HOLE.r);
+  ctx.save(); ctx.globalCompositeOperation = 'destination-out'; trace(hole); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
+
+  /* Roof */
+  const roof = [APEX, [EAVE_R, EAVE], [EAVE_L, EAVE]];
+  cut(roof, DARK, 1.5, 60);
+  ctx.save(); trace(roof); ctx.clip();
+  const TW = 74, TH = 58;                               // rows run bottom to top, each lapping the one below
+  for (let r = 0, y = 207; y > APEX[1] - TH; y -= TH*.78, r++)
+    for (let x = 900 - TW*11 + (r % 2 ? TW/2 : 0); x < 900 + TW*11.6; x += TW) {
+      const t = [[x - TW/2, y - TH*1.3], [x + TW/2, y - TH*1.3], ...arc(x, y - TW*.42, TW/2, 0, Math.PI, 18)];
+      flat(t, (r % 2) ? DARK : GINGER);
+      pipe([[x + TW/2, y - TH], ...arc(x, y - TW*.42, TW/2, 0, Math.PI, 18), [x - TW/2, y - TH]], 7, ICING, false, .9);
+      if (rnd() < .3) crumbs([[x + (rnd()-.5)*24, y - TW*.42 + rnd()*10]], (r % 2) ? GINGER : DARK);
+    }
+  ctx.restore();
+
+  // Icing along the eave. The four long drips are the only things that cross the photo (it starts at y=470).
+  const DRIPS = [[138,34,262],[190,26,250],[314,44,292],[402,30,250],[502,48,303],[616,30,251],[744,42,284],[850,30,249],[962,46,299],[1050,30,250],[1170,42,288],[1290,30,251],[1400,46,300],[1500,30,250],[1612,26,251],[1662,34,266]];
+  cut([[EAVE_L-10, 208], ...arc(EAVE_L-6, 216, 14, Math.PI*1.4, Math.PI*1.5, 3), [EAVE_R+6, 202], ...arc(EAVE_R+6, 216, 14, -Math.PI/2, Math.PI/2, 8), ...dripEdge(EAVE_L, EAVE_R, 230, DRIPS), ...arc(EAVE_L-6, 216, 14, Math.PI/2, Math.PI*1.4, 8)], ICING, .8, 40);
+
+  // Icing and gumdrops up both slopes
+  pipe([[EAVE_L, EAVE - 8], APEX, [EAVE_R, EAVE - 8]], 26, ICING, false, 1.6);
+  const cols = [RED, YELLOW], per = 17;
+  for (const f of [-1, 1]) {
+    const foot = [f < 0 ? EAVE_L : EAVE_R, EAVE - 8], tilt = Math.atan2(foot[1]-APEX[1], Math.abs(foot[0]-APEX[0])) * f;
+    for (let i = 1; i <= per; i++) {
+      const [x, y] = lerp(APEX, foot, (i + .02) / (per + .45)), up = 7;
+      gumdrop(x + Math.sin(tilt)*up, y - Math.cos(tilt)*up, 46, tilt + (rnd()-.5)*.1, cols[i % 2]);
+    }
+  }
+  gumdrop(APEX[0], APEX[1] - 4, 58, 0, RED);
+
+  /* Lollipop trees */
+  for (const f of [-1, 1]) {
+    const x = 900 + f*822;
+    pipe([[x, 390], [x, 1160]], 15, ICING, false, .8);
+    for (let y = 600; y < 1140; y += 34) flat([[x-7.5, y+9], [x+7.5, y-3], [x+7.5, y+9], [x-7.5, y+21]], RED);
+    lollipop(x, 536, 44, RED, f*.3);
+    lollipop(x, 444, 38, YELLOW, 1 + f*.2);
+    lollipop(x, 364, 32, RED, 2 - f*.3);
+    gumdrop(x, 336, 34, 0, YELLOW);
+  }
+
+  /* Snow */
+  const snow = [[-20, 1230], [-20, 1160]];
+  for (let i = 0; i <= 100; i++) { const x = -20 + 1840*i/100; snow.push([x, 1153 + 9*Math.sin(x/88 + .6) + 5*Math.sin(x/37)]); }
+  snow.push([1820, 1230]); flat(snow, ICING);
+  [[240,RED],[312,YELLOW],[1488,YELLOW],[1560,RED]].forEach(([x, c], i) => gumdrop(x, 1178 + (i%2)*4, 42, (rnd()-.5)*.2, c));
+}
+
+/* ---------- page ---------- */
+const canvas = document.getElementById('frame'), button = document.getElementById('download'), status = document.getElementById('status');
+async function start() {
+  if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+  let ok = true;
+  try {  // an empty list means the stylesheet never arrived
+    const faces = await Promise.all(LINES.map(l => document.fonts.load(`700 ${l.size}px ${FONT}`, l.text)));
+    ok = faces.every(f => f.length);
+  } catch { ok = false; }
+  drawFrame(canvas.getContext('2d'));
+  button.disabled = !ok;
+  status.textContent = ok ? '' : 'The Google Font could not load, so the lettering is wrong and download is off. Connect to the internet and reload.';
+  document.documentElement.dataset.ready = ok ? 'ok' : 'fallback';
+}
+button.addEventListener('click', () => canvas.toBlob(blob => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Christmas-Party-2026-Gingerbread-Frame-Wide.png';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}, 'image/png'));
+start();
+</script>
+</body>
+</html>

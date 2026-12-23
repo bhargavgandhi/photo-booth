@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#143528">
+  <meta name="theme-color" content="#12214a">
   <meta name="description" content="Take a photo, add a Christmas postcard frame, and save it to your phone.">
   <title>Christmas Party 2026 Photo Booth</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Josefin+Sans:wght@400;700&display=swap">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
-<body data-view="home">
+<body data-view="home" data-shape="tall">
   <header>
     <h1>Christmas Party 2026</h1>
     <p>Hariprabodham Parivar Clifton-Passaic</p>
@@ -27,6 +27,10 @@
       <p id="message" role="status"></p>
 
       <div class="picker">
+        <div class="shapes" role="group" aria-label="Postcard shape">
+          <button id="shape-tall" type="button" aria-pressed="true">Tall</button>
+          <button id="shape-wide" type="button" aria-pressed="false">Wide</button>
+        </div>
         <div id="frames" role="group" aria-label="Choose a frame"></div>
         <button id="show-all" class="link" type="button">All</button>
       </div>
@@ -59,7 +63,7 @@
   <input id="file" type="file" accept="image/*" hidden>
   <video id="video" playsinline muted aria-hidden="true"></video>
 
-  <script src="frames.js"></script>
-  <script src="app.js"></script>
+  <script src="frames.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

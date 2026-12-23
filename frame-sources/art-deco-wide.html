@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Party 2026 Art Deco photo frame</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@700&family=Limelight&display=block">
+<style>
+  body { margin: 0; padding: 24px 16px 40px; background: #FFE3DC; color: #0B5350;
+         font: 700 16px/1.4 "Josefin Sans", system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  /* The checkerboard is page styling only. It is never drawn on the canvas, so it can't reach the PNG. */
+  canvas { display: block; width: min(100%, 600px); height: auto;
+           background: repeating-conic-gradient(#d4d4d4 0 25%, #fff 0 50%) 0 0 / 28px 28px; }
+  button { font: inherit; font-size: 18px; min-height: 48px; padding: 12px 28px 8px; border: 0;
+           background: #0B5350; color: #FFF1DA; cursor: pointer; }
+  button:hover { background: #EA4A33; }
+  button:focus-visible { outline: 3px solid #EA4A33; outline-offset: 3px; }
+  button:disabled { opacity: .45; cursor: default; }
+  p { margin: 0; text-align: center; max-width: 44ch; }
+  p:empty { display: none; }
+</style>
+</head>
+<body>
+<button id="download" type="button" disabled>Download PNG</button>
+<p id="status" role="status">Loading fonts…</p>
+<canvas id="frame" width="1800" height="1200" role="img"
+  aria-label="Art Deco photo frame: Christmas Party 2026, HARIPRABODHAM PARIVAR, CLIFTON-PASSAIC, DEC 26, 2026"></canvas>
+
+<script>
+'use strict';
+const W = 1800, H = 1200, CX = W / 2;
+const GROUND = '#0B5350', GOLD = '#FFC23C', RED = '#EA4A33', PINK = '#FF9DB1', MINT = '#93DFBB', GREEN = '#2BAA7B', CREAM = '#FFF1DA';
+const MAIN = 10, FINE = 4, GAP = 14;                   // the only line weights and gap used
+const HOLE = { x: 150, y: 130, w: 1500, h: 800, step: 30, steps: 3 };   // 3 steps of 30 = 90px corners
+
+const LINES = [
+  { text: 'Christmas Party 2026',                font: 'Limelight',      weight: 400, size: 92, track: 0, color: GOLD,  x: 450, y: 1112 },
+  { text: 'HARIPRABODHAM PARIVAR',               font: '"Josefin Sans"', weight: 700, size: 46, track: 6, color: CREAM, x: 1350, y: 1084 },
+  { text: 'CLIFTON-PASSAIC \u2022 DEC 26, 2026', font: '"Josefin Sans"', weight: 700, size: 36, track: 4, color: PINK, x: 1350, y: 1134 },
+];
+const MAX_TEXT_W = 570;
+
+/* The hole outline pushed out by d. Every edge is square, so moving each corner by d keeps the band an even width. */
+function stepped(d) {
+  const { x, y, w, h, step: s, steps: n } = HOLE, L = x-d, T = y-d, R = x+w+d, B = y+h+d, N = s*n, tl = [];
+  for (let i = 0; i < n; i++) tl.push([i*s, N - i*s], [(i+1)*s, N - i*s]);
+  tl.push([N, 0]);
+  const back = [...tl].reverse();
+  return [...tl.map(([a, b]) => [L+a, T+b]), ...back.map(([a, b]) => [R-a, T+b]), ...tl.map(([a, b]) => [R-a, B-b]), ...back.map(([a, b]) => [L+a, B-b])];
+}
+
+function drawFrame(ctx, withText = true) {
+  const add = pts => { pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); };
+  const fill = (pts, color) => { ctx.beginPath(); add(pts); ctx.fillStyle = color; ctx.fill(); };
+  const band = (d0, d1, color) => { ctx.beginPath(); add(stepped(d1)); add(stepped(d0)); ctx.fillStyle = color; ctx.fill('evenodd'); };
+  // Strict symmetry: draw the left side, then the same thing mirrored.
+  const both = fn => { fn(); ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); fn(); ctx.restore(); };
+  const sector = (x, y, r0, r1, a0, a1, color) => { ctx.beginPath(); ctx.arc(x, y, r1, a0, a1); ctx.arc(x, y, r0, a1, a0, true); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = GROUND; ctx.fillRect(0, 0, W, H);
+
+  /* Sunbursts: open from each top corner toward the center, stopping one gap short of the frame lines */
+  const OUT = MAIN + GAP + FINE + GAP + FINE;          // 46px of frame lines outside the hole
+  both(() => {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, CX, H); add(stepped(OUT + GAP)); ctx.clip('evenodd');
+    const rays = 17, q = Math.PI / 2, a = q / rays, tint = [GOLD, RED, CREAM, PINK, GOLD, RED, MINT, PINK, GOLD];   // from the diagonal outward
+    for (let i = 0; i < rays; i++) sector(0, 0, 82, i % 2 ? 340 : 390, (i + .1)*a, (i + .9)*a, tint[Math.abs(i - 8)]);
+    sector(0, 0, 58, 68, 0, q, CREAM);
+    sector(0, 0, 30, 44, 0, q, RED);
+    sector(0, 0, 0, 16, 0, q, GOLD);
+    ctx.restore();
+  });
+
+  /* Little fans: a row along the top and a column down each side */
+  const fan = (x, y, c1, c2, r = 25) => {
+    sector(x, y, 0, r, Math.PI, 2*Math.PI, c1);
+    const n = 5, a = Math.PI / n;
+    for (let i = 0; i < n; i++) sector(x, y, 7, r - 5, Math.PI + i*a + .09, Math.PI + (i+1)*a - .09, c2);
+  };
+  const PAIRS = [[RED, GOLD], [GOLD, PINK], [MINT, CREAM], [PINK, RED]];
+  fan(CX, 60, RED, GOLD, 32);
+  both(() => {
+    for (let k = 1; k <= 7; k++) fan(CX - 8 - 64*k, 60, ...PAIRS[k % 4]);
+    for (let i = 0; i < 12; i++) fan(37, 446 + i*48, ...PAIRS[i % 4]);
+  });
+
+  /* Frame lines */
+  band(0, MAIN, GOLD);
+  band(MAIN + GAP, MAIN + GAP + FINE, RED);
+  band(MAIN + 2*GAP + FINE, OUT, PINK);
+
+  /* Small sunbursts in the bottom corners, clear of the text area */
+  both(() => {
+    const n = 9, a = Math.PI/2/n, tint = [GOLD, RED, CREAM, PINK, GOLD];
+    for (let i = 0; i < n; i++) sector(0, H, 46, i % 2 ? 122 : 142, -Math.PI/2 + (i + .1)*a, -Math.PI/2 + (i + .9)*a, tint[Math.abs(i - 4)]);
+    sector(0, H, 26, 36, -Math.PI/2, 0, CREAM);
+    sector(0, H, 0, 16, -Math.PI/2, 0, RED);
+  });
+
+  /* Text */
+  if (withText) {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    for (const l of LINES) {
+      const setSize = s => { ctx.font = `${l.weight} ${s}px ${l.font}`; return ctx.measureText(l.text).width + l.track * (l.text.length - 1); };
+      let s = l.size; while (setSize(s) > MAX_TEXT_W) s--;
+      const x0 = l.x - setSize(s) / 2;
+      ctx.fillStyle = l.color;
+      if (!l.track) ctx.fillText(l.text, x0, l.y);
+      // Letter by letter, so the spacing is the same in every browser and kerning is kept.
+      else [...l.text].forEach((ch, i) => ctx.fillText(ch, x0 + ctx.measureText(l.text.slice(0, i+1)).width - ctx.measureText(ch).width + i*l.track, l.y));
+    }
+  }
+
+  /* The photo hole */
+  ctx.save(); ctx.globalCompositeOperation = 'destination-out'; fill(stepped(0), '#000'); ctx.restore();
+
+  /* Tree of stacked fans: 300px wide, star tip at y=1288, 8px dark edge from y=1280 (110px over the photo) */
+  const TIERS = [                                       // back to front
+    { apex: 908, half: 150, end: 1002, low: 1026, n: 11 },
+    { apex: 880, half: 108, end: 952, low: 974, n: 9 },
+    { apex: 858, half: 66,  end: 904, low: 922, n: 7 },
+  ];
+  const A = 1.05;
+  const rim = (t, u) => { const th = -A + 2*A*u; return [CX + t.half*Math.sin(th)/Math.sin(A), t.end + (t.low - t.end)*(Math.cos(th) - Math.cos(A))/(1 - Math.cos(A))]; };
+  const wedge = (t, i, bulge) => {                      // one fan blade with a rounded foot
+    const p = [[CX, t.apex]];
+    for (let k = 0; k <= 14; k++) { const [x, y] = rim(t, (i + k/14)/t.n); const dx = x - CX, dy = y - t.apex, m = 1 + bulge*Math.sin(Math.PI*k/14)/Math.hypot(dx, dy); p.push([CX + dx*m, t.apex + dy*m]); }
+    return p;
+  };
+  const star = (cy, r, waist = .26, mid = .62) => Array.from({ length: 16 }, (_, i) => { const a = i*Math.PI/8, q = i % 2 ? r*waist : (i % 4 ? r*mid : r); return [CX + q*Math.sin(a), cy - q*Math.cos(a)]; });
+  const edge = (pts, w) => { ctx.beginPath(); add(pts); ctx.lineWidth = w; ctx.lineJoin = 'miter'; ctx.miterLimit = 2.5; ctx.strokeStyle = ctx.fillStyle = GROUND; ctx.stroke(); ctx.fill(); };
+  const outline = t => { const p = [[CX, t.apex]]; for (let i = 0; i < t.n; i++) p.push(...wedge(t, i, 6).slice(1)); return p; };
+  // Where the tree crosses the frame lines, they stop one full gap away.
+  ctx.save(); ctx.beginPath(); ctx.rect(0, HOLE.y + HOLE.h, W, 400); ctx.clip(); TIERS.forEach(t => edge(outline(t), 2*GAP)); ctx.restore();
+  const starY = 858, starR = 30;
+  TIERS.forEach(t => edge(outline(t), 16));
+  for (const t of TIERS) {
+    edge(outline(t), 12);
+    for (let i = 0; i < t.n; i++) {
+      fill(wedge(t, i, 6), i % 2 ? MINT : GREEN);
+    }
+    ctx.lineWidth = FINE; ctx.strokeStyle = GROUND; ctx.lineCap = 'butt';
+    for (let i = 1; i < t.n; i++) { const [x, y] = rim(t, i/t.n); ctx.beginPath(); ctx.moveTo(CX, t.apex); ctx.lineTo(CX + (x-CX)*1.06, t.apex + (y-t.apex)*1.06); ctx.stroke(); }
+  }
+  // Round ornaments on the fan feet
+  TIERS.forEach((t, k) => { for (let i = 0; i < t.n; i++) { const [x, y] = rim(t, (i + .5)/t.n), m = Math.abs(i - (t.n-1)/2), u = 1 - 5/Math.hypot(x - CX, y - t.apex);
+    ctx.beginPath(); ctx.arc(CX + (x-CX)*u, t.apex + (y-t.apex)*u, 6.5, 0, 2*Math.PI); ctx.fillStyle = [RED, GOLD, PINK][(m + k) % 3]; ctx.fill(); } });
+  fill(star(starY, starR + 8, .5, .82), GROUND);
+  fill(star(starY, starR), GOLD);
+}
+
+/* ---------- page ---------- */
+const canvas = document.getElementById('frame'), button = document.getElementById('download'), status = document.getElementById('status');
+async function start() {
+  if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+  let ok = true;
+  try {  // an empty list means the stylesheet never arrived
+    const faces = await Promise.all(LINES.map(l => document.fonts.load(`${l.weight} ${l.size}px ${l.font}`, l.text)));
+    ok = faces.every(f => f.length);
+  } catch { ok = false; }
+  drawFrame(canvas.getContext('2d'));
+  button.disabled = !ok;
+  status.textContent = ok ? '' : 'The Google Fonts could not load, so the lettering is wrong and download is off. Connect to the internet and reload.';
+  document.documentElement.dataset.ready = ok ? 'ok' : 'fallback';
+}
+button.addEventListener('click', () => canvas.toBlob(blob => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Christmas-Party-2026-Art-Deco-Frame-Wide.png';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}, 'image/png'));
+start();
+</script>
+</body>
+</html>
